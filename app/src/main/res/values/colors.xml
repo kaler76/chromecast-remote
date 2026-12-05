@@ -1,0 +1,6 @@
+<resources>
+    <color name="bg">#101014</color>
+    <color name="text">#F2F2F7</color>
+    <color name="text_dim">#8E8E99</color>
+    <color name="launcher_bg">#16161C</color>
+</resources>
