@@ -23,13 +23,14 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk TV-Remote.apk
+          cp app/build/outputs/apk/debug/app-debug.apk TV-Remote-debug.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: TV-Remote-apk
-          path: TV-Remote.apk
+          path: TV-Remote*.apk
 
       - name: Pubblica release "latest"
         if: github.ref == 'refs/heads/main'
@@ -37,4 +38,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest TV-Remote.apk --title "TV Remote (ultima build)" --notes "Build ${{ github.sha }}" --latest
+          gh release create latest TV-Remote.apk TV-Remote-debug.apk --title "TV Remote (ultima build)" --notes "Build ${{ github.sha }}" --latest
