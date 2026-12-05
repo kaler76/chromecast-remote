@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,8 +24,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk TV-Remote.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: TV-Remote-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: TV-Remote.apk
+
+      - name: Pubblica release "latest"
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest TV-Remote.apk --title "TV Remote (ultima build)" --notes "Build ${{ github.sha }}" --latest
