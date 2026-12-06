@@ -43,4 +43,6 @@
     <string name="d_rew">Indietro veloce</string>
     <string name="d_play">Play/Pausa</string>
     <string name="d_ff">Avanti veloce</string>
+    <string name="crash_title">L'app si è chiusa per un errore</string>
+    <string name="share">Condividi</string>
 </resources>

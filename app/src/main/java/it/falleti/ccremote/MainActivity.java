@@ -3,6 +3,7 @@ package it.falleti.ccremote;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
@@ -26,6 +27,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.net.InetAddress;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -54,6 +57,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
     private RemoteClient remote;
     private boolean started;
     private boolean pairingInProgress;
+    private boolean crashReportOpen;
 
     private TextView status, detail, volume;
     private View power;
@@ -115,6 +119,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
     protected void onStart() {
         super.onStart();
         started = true;
+        if (showCrashReport()) return;
         if (host() == null) {
             status.setText(R.string.tap_to_choose);
             chooseTv();
@@ -243,7 +248,10 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
                 pc = new PairingClient(certs.sslContext(), certs.certificate());
                 pc.start(host, Build.MODEL);
                 PairingClient ready = pc;
-                ui.post(() -> askCode(ready));
+                ui.post(() -> {
+                    if (alive()) askCode(ready);
+                    else bg.execute(ready::close);
+                });
             } catch (Exception e) {
                 if (pc != null) pc.close();
                 ui.post(() -> {
@@ -324,7 +332,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
                 return false;
             });
         });
-        d.show();
+        if (alive()) d.show();
         input.requestFocus();
     }
 
@@ -349,7 +357,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
         d.setOnDismissListener(x -> stopDiscovery());
-        d.show();
+        if (alive()) d.show();
         startDiscovery();
     }
 
@@ -377,7 +385,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
         box.setPadding(dp(24), dp(8), dp(24), 0);
         box.addView(input, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(this)
+        AlertDialog ad = new AlertDialog.Builder(this)
                 .setTitle(R.string.manual_ip)
                 .setMessage(R.string.manual_ip_message)
                 .setView(box)
@@ -386,11 +394,12 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
                     if (!ip.isEmpty()) selectTv(ip, ip);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        if (alive()) ad.show();
     }
 
     private void resetPairing() {
-        new AlertDialog.Builder(this)
+        AlertDialog ad = new AlertDialog.Builder(this)
                 .setTitle(R.string.reset_pairing)
                 .setMessage(R.string.reset_pairing_message)
                 .setPositiveButton(android.R.string.ok, (dlg, w) -> {
@@ -399,7 +408,8 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
                     if (host() != null) startPairing();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        if (alive()) ad.show();
     }
 
     private void startDiscovery() {
@@ -517,7 +527,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
             send.run();
             return true;
         });
-        d.show();
+        if (alive()) d.show();
         input.requestFocus();
     }
 
@@ -587,6 +597,55 @@ public class MainActivity extends Activity implements RemoteClient.Listener {
             return true;
         }
         return super.onKeyUp(keyCode, event);
+    }
+
+    private boolean alive() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    /** Se l'ultima esecuzione è andata in crash mostra il log (condivisibile) prima di riconnettersi. */
+    private boolean showCrashReport() {
+        File f = App.crashFile(this);
+        if (crashReportOpen) return true;
+        if (!f.exists()) return false;
+        String log;
+        try {
+            log = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            log = String.valueOf(e);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+        String text = log;
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextIsSelectable(true);
+        tv.setTextSize(11);
+        tv.setPadding(dp(20), dp(8), dp(20), 0);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        crashReportOpen = true;
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(R.string.crash_title)
+                .setView(sv)
+                .setPositiveButton(R.string.share, (x, w) -> {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, "TV Remote crash");
+                    i.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(i, getString(R.string.share)));
+                })
+                .setNegativeButton(R.string.close, null)
+                .create();
+        d.setOnDismissListener(x -> {
+            crashReportOpen = false;
+            if (started) {
+                if (host() == null) chooseTv();
+                else connect();
+            }
+        });
+        if (alive()) d.show();
+        return true;
     }
 
     private void toast(String s) {

@@ -20,6 +20,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Stessa chiave di firma a ogni build: gli aggiornamenti si installano sopra la versione precedente.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
       - name: Build
         run: |
           chmod +x gradlew

@@ -150,7 +150,7 @@ public final class PairingClient implements Closeable {
     public void close() {
         try {
             if (socket != null) socket.close();
-        } catch (IOException ignored) {
+        } catch (Exception ignored) {
         }
     }
 }

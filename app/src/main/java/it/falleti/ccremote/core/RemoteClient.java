@@ -242,17 +242,20 @@ public final class RemoteClient {
         }
     }
 
+    /** Chiude la connessione. Sicuro da chiamare dal thread UI: la chiusura TLS avviene in background. */
     public void close() {
         closed = true;
-        closeSocket();
         writer.shutdownNow();
+        Thread t = new Thread(this::closeSocket, "atv-close");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void closeSocket() {
         try {
             SSLSocket s = socket;
             if (s != null) s.close();
-        } catch (IOException ignored) {
+        } catch (Exception ignored) {
         }
     }
 }
